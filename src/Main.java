@@ -1,31 +1,62 @@
 package src;
 
+import java.util.function.LongSupplier;
+import java.util.concurrent.TimeUnit;
+
 public class Main {
-    public static void main(String[] args) {
-        // RateLimiter sw = new SlidingWindow(5, 1000);
+    public static void main(String[] args) throws InterruptedException {
 
-        // for (int i = 0; i < 7; i++) {
-        // if (sw.tryAcquire(System.currentTimeMillis())) {
-        // System.out.println("Request No." + (i + 1) + "Accepted");
-        // } else {
-        // System.out.println("Request No." + (i + 1) + "Rejected");
-        // }
-        // }
-        // RateLimiter tw = new TokenBucket(3, 0.01, System.currentTimeMillis());
-        // System.out.println("Token Bucket:");
-        // for (int i = 0; i < 7; i++) {
-        // if (tw.tryAcquire(System.currentTimeMillis())) {
-        // System.out.println("Request No." + (i + 1) + "Accepted");
-        // } else {
-        // System.out.println("Request No." + (i + 1) + "Denied");
-        // }
-        // }
+        LongSupplier clock = () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
 
-        RateLimiterManager sw = new RateLimiterManager(() -> new SlidingWindow(3, 1000));
-        RateLimiterManager tw = new RateLimiterManager(() -> new TokenBucket(3, 0.01, System.currentTimeMillis()));
+        RateLimiterManager sw = new RateLimiterManager(() -> new SlidingWindow(5, 1000, clock));
 
-        System.out.println(sw.tryAcquire("A", System.currentTimeMillis()));
-        System.out.println(tw.tryAcquire("B", System.currentTimeMillis()));
+        RateLimiterManager tw = new RateLimiterManager(() -> new TokenBucket(5, 0.01, clock));
+
+        System.out.println("Sliding Window:");
+        int Sa = 0;
+        int Sr = 0;
+        int Sa2 = 0;
+        int Sr2 = 0;
+        for (int i = 0; i < 7; i++) {
+            if (sw.tryAcquire("A"))
+                Sa++;
+            else
+                Sr++;
+        }
+        for (int i = 0; i < 7; i++) {
+            if (sw.tryAcquire("B"))
+                Sa2++;
+            else
+                Sr2++;
+        }
+
+        System.out.println(Sa + " " + Sr + " " + Sa2 + " " + Sr2);
+        Thread.sleep(1000);
+
+        if (sw.tryAcquire("A"))
+            Sa++;
+        else
+            Sr++;
+
+        System.out.println(Sa + " " + Sr + " " + Sa2 + " " + Sr2);
+
+        int Ta = 0;
+        int Tr = 0;
+
+        for (int i = 0; i < 7; i++) {
+            if (tw.tryAcquire("A"))
+                Ta++;
+            else
+                Tr++;
+        }
+        System.out.println(Ta + " " + Tr);
+        Thread.sleep(1000);
+
+        if (tw.tryAcquire("A"))
+            Ta++;
+        else
+            Tr++;
+        System.out.println(Ta + " " + Tr);
 
     }
 

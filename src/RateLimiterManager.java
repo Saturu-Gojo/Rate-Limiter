@@ -13,12 +13,12 @@ public class RateLimiterManager {
         this.factory = factory;
     }
 
-    public boolean tryAcquire(String clientId, long now) {
+    public boolean tryAcquire(String clientId) {
 
         RateLimiter limiter = mp.computeIfAbsent(
                 clientId,
                 k -> factory.get());
 
-        return limiter.tryAcquire(now);
+        return limiter.tryAcquire();
     }
 }
