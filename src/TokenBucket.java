@@ -1,5 +1,6 @@
 package src;
 
+import java.util.Objects;
 import java.util.function.LongSupplier;
 
 public class TokenBucket implements RateLimiter {
@@ -10,10 +11,20 @@ public class TokenBucket implements RateLimiter {
     private final LongSupplier clock;
 
     TokenBucket(long capacity, double rate, LongSupplier clock) {
+        if (capacity <= 0) {
+            throw new IllegalArgumentException(
+                    "capacity must be positive");
+        }
+        if (rate <= 0 || !Double.isFinite(rate)) {
+            throw new IllegalArgumentException(
+                    "rate must be positive and finite");
+        }
+        this.clock = Objects.requireNonNull(
+                clock, "Clock must not be null");
         this.capacity = capacity;
         this.rate = rate;
         this.currentTokens = capacity;
-        this.clock = clock;
+
         this.lastRefilTime = clock.getAsLong();
     }
 

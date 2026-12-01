@@ -10,10 +10,22 @@ public class SlidingWindow implements RateLimiter {
     private final LongSupplier clock;
 
     SlidingWindow(int limit, long windowSize, LongSupplier clock) {
+
+        if (limit <= 0) {
+            throw new IllegalArgumentException(
+                    "Limit must be positive");
+        }
+
+        if (windowSize <= 0) {
+            throw new IllegalArgumentException(
+                    "windowSize must be positive");
+        }
+        this.clock = Objects.requireNonNull(
+                clock, "Clock must not be null");
         this.limit = limit;
         this.windowSize = windowSize;
         this.timestamps = new ArrayDeque<>();
-        this.clock = clock;
+
     }
 
     @Override
