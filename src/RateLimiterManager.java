@@ -1,18 +1,52 @@
 package src;
 
-import java.util.Map;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Objects;
 
 public class RateLimiterManager {
-    private final Map<String, RateLimiter> mp;
+    private final ConcurrentHashMap<String, ClientState> mp;
     private final Supplier<RateLimiter> factory;
+    private final LongSupplier clock;
 
-    RateLimiterManager(Supplier<RateLimiter> factory) {
-
+    RateLimiterManager(Supplier<RateLimiter> factory, LongSupplier clock) {
+        this.clock = Objects.requireNonNull(clock, "Clock must not be null");
         this.factory = Objects.requireNonNull(factory, "factory should not be null");
         this.mp = new ConcurrentHashMap<>();
+
+    }
+
+    RateLimiterManager(Supplier<RateLimiter> factory) {
+        this(factory, () -> System.nanoTime() / 1000000L);
+    }
+
+    public int getClientCount() {
+        return mp.size();
+    }
+
+    public int evictInactiveClients(long ttl) {
+        if (ttl <= 0) {
+            throw new IllegalArgumentException("TTL must be positive");
+        }
+
+        AtomicInteger remove = new AtomicInteger(0);
+        for (String clientId : mp.keySet()) {
+
+            mp.computeIfPresent(clientId, (key, state) -> {
+                long now = this.clock.getAsLong();
+                if (now - state.getLastAccessTime() >= ttl) {
+                    remove.incrementAndGet();
+
+                    return null;
+                }
+                return state;
+            });
+
+        }
+        return remove.get();
     }
 
     public boolean tryAcquire(String clientId) {
@@ -21,11 +55,24 @@ public class RateLimiterManager {
             throw new IllegalArgumentException(
                     "Client ID must not be null or blank");
         }
+        AtomicBoolean accepted = new AtomicBoolean(false);
 
-        RateLimiter limiter = mp.computeIfAbsent(
+        mp.compute(
                 clientId,
-                k -> Objects.requireNonNull(factory.get(), "Factory must not return null"));
+                (k, existing) -> {
+                    long now = clock.getAsLong();
+                    if (existing == null) {
+                        existing = new ClientState(
+                                Objects.requireNonNull(factory.get(),
+                                        "Factory must not return null"),
+                                now);
 
-        return limiter.tryAcquire();
+                    }
+                    existing.setLastAccessTime(now);
+                    accepted.set(existing.getLimiter().tryAcquire());
+                    return existing;
+                });
+        return accepted.get();
+
     }
 }
