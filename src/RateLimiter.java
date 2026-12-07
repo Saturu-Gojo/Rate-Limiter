@@ -6,4 +6,6 @@ package src;
 public interface RateLimiter {
     boolean tryAcquire();
 
+    long minimumSafeIdleTime();
+
 }

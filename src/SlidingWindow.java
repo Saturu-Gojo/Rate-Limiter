@@ -44,4 +44,9 @@ public class SlidingWindow implements RateLimiter {
         }
         return false;
     }
+
+    @Override
+    public long minimumSafeIdleTime() {
+        return this.windowSize;
+    }
 }

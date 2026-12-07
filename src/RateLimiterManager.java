@@ -37,9 +37,9 @@ public class RateLimiterManager {
 
             mp.computeIfPresent(clientId, (key, state) -> {
                 long now = this.clock.getAsLong();
-                if (now - state.getLastAccessTime() >= ttl) {
+                long safeTtl = Math.max(ttl, state.getLimiter().minimumSafeIdleTime());
+                if (now - state.getLastAccessTime() >= safeTtl) {
                     remove.incrementAndGet();
-
                     return null;
                 }
                 return state;
@@ -68,8 +68,9 @@ public class RateLimiterManager {
                                 now);
 
                     }
-                    existing.setLastAccessTime(now);
                     accepted.set(existing.getLimiter().tryAcquire());
+                    existing.setLastAccessTime(now);
+
                     return existing;
                 });
         return accepted.get();

@@ -42,12 +42,16 @@ public class TokenBucket implements RateLimiter {
 
         if (currentTokens >= 1.0) {
             currentTokens -= 1.0;
-            System.out.println("Remaining Token: " + (currentTokens));
+
             return true;
         }
-        System.out.println("Remaining Token: " + (currentTokens));
 
         return false;
+    }
+
+    @Override
+    public long minimumSafeIdleTime() {
+        return (long) Math.ceil((double) capacity / rate);
     }
 
 }
