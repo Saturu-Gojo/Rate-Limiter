@@ -11,6 +11,7 @@ public class RateLimiterManager {
     private final ConcurrentHashMap<String, ClientState> mp;
     private final Supplier<RateLimiter> factory;
     private final LongSupplier clock;
+    private final RateLimiterMetrics metrics = new RateLimiterMetrics();
 
     RateLimiterManager(Supplier<RateLimiter> factory, LongSupplier clock) {
         this.clock = Objects.requireNonNull(clock, "Clock must not be null");
@@ -46,6 +47,7 @@ public class RateLimiterManager {
             });
 
         }
+        metrics.recordEviction(remove.get());
         return remove.get();
     }
 
@@ -66,14 +68,30 @@ public class RateLimiterManager {
                                 Objects.requireNonNull(factory.get(),
                                         "Factory must not return null"),
                                 now);
+                        metrics.recordLimiterCreation();
 
                     }
                     accepted.set(existing.getLimiter().tryAcquire());
-                    existing.setLastAccessTime(now);
+                    if (accepted.get())
+                        metrics.recordAccepted();
+                    else
+                        metrics.recordRejected();
+                    existing.setLastAccessTime(clock.getAsLong());
 
                     return existing;
                 });
+
         return accepted.get();
 
+    }
+
+    public MetricsSnapshot getMetricsSnapshot() {
+        return new MetricsSnapshot(
+
+                metrics.getAcceptedRequests(),
+                metrics.getRejectedRequests(),
+                metrics.getEvictedClients(),
+                metrics.getCreatedLimiters(),
+                getClientCount());
     }
 }
